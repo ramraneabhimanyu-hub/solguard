@@ -1,12 +1,12 @@
 # SolGuard v0.4
 
-[[https://github.com/ramraneabhimanyu-hub/solguard/actions/workflows/ci.yml/badge.svg]](https://github.com/ramraneabhimanyu-hub/solguard/actions/workflows/ci.yml)
+<a href="https://github.com/ramraneabhimanyu-hub/solguard/actions/workflows/ci.yml"><img src="https://github.com/ramraneabhimanyu-hub/solguard/actions/workflows/ci.yml/badge.svg" alt="SolGuard CI" /></a>
 
 **Live Cyber SOC Demo:** https://solguard-xi.vercel.app
 
 Zero-dependency Node.js 22 CLI & Cyber SOC Web Dashboard combining **live Solana Mainnet/Devnet RPC risk inspection** with **cross-file Anchor Rust defensive pre-auditing** and **SARIF 2.1.0 CI export**.
 
-[docs/solguard-pyusd.png]
+<img src="docs/solguard-pyusd.png" alt="SolGuard Live PYUSD Token-2022 Risk X-Ray" width="100%" />
 
 ## Why SolGuard?
 Existing Solana static analyzers only lint single `.rs` files offline and never inspect live on-chain state. SolGuard bridges both layers:
