@@ -1,7 +1,7 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeAccountInfo } from '../src/rpcInspector.mjs';
-import { scanRustSource } from '../src/anchorScanner.mjs';
+import { scanRustSource, buildRepoContext, toSarif } from '../src/anchorScanner.mjs';
 
 test('analyzeAccountInfo flags upgradeable Solana program as HIGH risk', () => {
   const prog = {
@@ -43,7 +43,7 @@ test('analyzeAccountInfo flags Token-2022 PermanentDelegate as CRITICAL', () => 
   assert.equal(res.riskLevel, 'CRITICAL');
 });
 
-test('scanRustSource catches Anchor bugs and skips safe checked code', () => {
+test('scanRustSource catches Anchor bugs', () => {
   const sample = `
     pub struct Vault<'info> {
       pub raw_acc: AccountInfo<'info>,
@@ -65,4 +65,24 @@ test('scanRustSource catches Anchor bugs and skips safe checked code', () => {
   assert.ok(ids.has('SG-006'));
   assert.ok(ids.has('SG-007'));
   assert.ok(ids.has('SG-009'));
+});
+
+test('cross-file repo context suppresses remaining_accounts FP when validator exists', () => {
+  const repoCtx = buildRepoContext({
+    'src/checks.rs': 'pub fn validate_remaining_accounts(accs: &[AccountInfo]) -> Result<()> { Ok(()) }',
+    'src/lib.rs': 'pub fn run(ctx: Context<Run>) -> Result<()> { let r = ctx.remaining_accounts; Ok(()) }',
+  });
+  const findings = scanRustSource('src/lib.rs', 'let r = ctx.remaining_accounts;', repoCtx);
+  assert.equal(findings.some((f) => f.id === 'SG-004'), false);
+});
+
+test('toSarif outputs valid SARIF 2.1.0 structure', () => {
+  const sarif = toSarif({
+    root: '.',
+    filesScanned: 1,
+    findings: [{ id: 'SG-001', severity: 'HIGH', title: 'Test', file: 'src/lib.rs', line: 5, fix: 'Fix it' }],
+  });
+  assert.equal(sarif.version, '2.1.0');
+  assert.equal(sarif.runs[0].results[0].ruleId, 'SG-001');
+  assert.equal(sarif.runs[0].results[0].level, 'error');
 });

@@ -1,0 +1,98 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SolGuard — Solana On-Chain & Anchor Security Scanner</title>
+  <style>
+    :root { --bg: #0b0f17; --card: #131a26; --border: #243044; --text: #e6edf7; --muted: #8b9bb4; --accent: #14f195; --purple: #9945ff; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 28px 16px; }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 28px; background: linear-gradient(90deg, var(--purple), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    p.sub { margin: 0 0 22px; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    input, select, textarea { background: #0d131f; color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; font-size: 14px; }
+    input { flex: 1; min-width: 240px; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+    button { background: linear-gradient(90deg, var(--purple), #6f35ff); color: #fff; border: 0; border-radius: 9px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
+    button.chip { background: #1c2638; color: var(--accent); font-size: 12px; padding: 6px 10px; border: 1px solid var(--border); }
+    .score { font-size: 26px; font-weight: 800; margin: 10px 0; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-right: 8px; }
+    .CRITICAL { background: #5c121e; color: #ff6b81; }
+    .HIGH { background: #522312; color: #ff9f43; }
+    .MEDIUM { background: #4a3b10; color: #feca57; }
+    .LOW, .INFO { background: #18304a; color: #54a0ff; }
+    .PASS { background: #103c2a; color: #14f195; }
+    .item { padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; margin-top: 8px; background: #0d131f; }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>SolGuard v0.3</h1>
+    <p class="sub">Live Solana On-Chain Program / Token-2022 Risk X-Ray + Anchor Rust Defensive Scanner (Zero Dependencies)</p>
+
+    <div class="card">
+      <h3 style="margin-top:0">1. Live On-Chain Inspector (Solana RPC)</h3>
+      <div class="row">
+        <input id="addr" placeholder="Paste Solana Program ID or Token / Token-2022 Mint..." value="2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo" />
+        <select id="cluster">
+          <option value="mainnet">Mainnet-Beta</option>
+          <option value="devnet">Devnet</option>
+        </select>
+        <button onclick="runInspect()">Inspect Live</button>
+      </div>
+      <div class="row">
+        <button class="chip" onclick="preset('2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo')">PYUSD (Token-2022)</button>
+        <button class="chip" onclick="preset('JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4')">Jupiter v6 Program</button>
+        <button class="chip" onclick="preset('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')">USDC Mint</button>
+      </div>
+      <div id="inspectOut" class="muted">Click "Inspect Live" to fetch real-time Solana RPC risk data.</div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">2. Anchor Rust Pre-Audit Scanner</h3>
+      <textarea id="rustCode">pub struct Vault&lt;'info&gt; {
+    pub raw_acc: AccountInfo&lt;'info&gt;,
+    #[account(init_if_needed, payer = user, space = 8 + 32)]
+    pub state: Account&lt;'info, State&gt;,
+}
+pub fn deposit(ctx: Context&lt;Vault&gt;, amount: u64) -&gt; Result&lt;()&gt; {
+    ctx.accounts.state.balance += amount;
+    token::transfer(cpi_ctx, amount)?;
+    Ok(())
+}</textarea>
+      <div class="row" style="margin-top:10px">
+        <button onclick="runScan()">Scan Anchor Code</button>
+      </div>
+      <div id="scanOut" class="muted">Paste any Anchor .rs snippet and click Scan.</div>
+    </div>
+  </div>
+
+  <script>
+    function preset(a) { document.getElementById('addr').value = a; runInspect(); }
+    async function runInspect() {
+      const out = document.getElementById('inspectOut');
+      out.innerHTML = 'Querying Solana RPC...';
+      const address = document.getElementById('addr').value;
+      const cluster = document.getElementById('cluster').value;
+      const res = await fetch('/api/inspect', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ address, cluster }) });
+      const d = await res.json();
+      if (d.error) { out.innerHTML = '<div class="item"><span class="badge CRITICAL">ERROR</span>' + d.error + '</div>'; return; }
+      const rows = (d.findings || []).map(f => '<div class="item"><span class="badge ' + f.severity + '">' + f.severity + '</span><b>' + f.id + '</b>: ' + f.message + '</div>').join('');
+      out.innerHTML = '<div class="score">Safety Score: ' + d.score + '/100 <span class="badge ' + d.riskLevel + '">' + d.riskLevel + ' RISK</span></div>' +
+        '<div class="muted">Type: ' + d.kind + ' | Cluster: ' + d.cluster + '</div>' + rows;
+    }
+    async function runScan() {
+      const out = document.getElementById('scanOut');
+      const code = document.getElementById('rustCode').value;
+      const res = await fetch('/api/scan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ code }) });
+      const d = await res.json();
+      if (!d.findings.length) { out.innerHTML = '<div class="item"><span class="badge PASS">CLEAN</span>No static issues detected.</div>'; return; }
+      out.innerHTML = d.findings.map(f => '<div class="item"><span class="badge ' + f.severity + '">' + f.severity + '</span><b>' + f.id + '</b> (Line ' + f.line + '): ' + f.title + '<div class="muted" style="margin-top:4px">Fix: ' + f.fix + '</div></div>').join('');
+    }
+  </script>
+</body>
+</html>

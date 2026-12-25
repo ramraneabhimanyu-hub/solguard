@@ -37,17 +37,23 @@ const RULES = [
     id: 'SG-004',
     severity: 'HIGH',
     title: 'Unvalidated ctx.remaining_accounts usage',
-    check(lines, i) {
-      return /\bremaining_accounts\b/.test(lines[i]);
+    check(lines, i, repoCtx) {
+      if (!/\bremaining_accounts\b/.test(lines[i])) return false;
+      const nearby = lines.slice(Math.max(0, i - 4), Math.min(lines.length, i + 10)).join('\n');
+      const hasLocalCheck = /require_keys_eq!|\.owner\s*==|\.key\(\)\s*==|try_deserialize/.test(nearby);
+      return !hasLocalCheck && !repoCtx.hasRemainingAccountValidator;
     },
     fix: 'Explicitly verify owner, key, discriminator, and signer/writable flags for every remaining_account.',
   },
   {
     id: 'SG-005',
     severity: 'HIGH',
-    title: 'Raw CPI invoke / invoke_signed call',
-    check(lines, i) {
-      return /\binvoke(_signed)?\s*\(/.test(lines[i]);
+    title: 'Raw CPI invoke / invoke_signed without program ID check',
+    check(lines, i, repoCtx) {
+      if (!/\binvoke(_signed)?\s*\(/.test(lines[i])) return false;
+      const nearby = lines.slice(Math.max(0, i - 10), Math.min(lines.length, i + 3)).join('\n');
+      const hasIdCheck = /require_keys_eq!|program_id\s*==|spl_token|system_program::ID/.test(nearby);
+      return !hasIdCheck && !repoCtx.hasCpiProgramGuard;
     },
     fix: 'Verify the target program ID against an expected constant before invoking CPI to prevent arbitrary CPI spoofing.',
   },
@@ -89,12 +95,21 @@ const RULES = [
   },
 ];
 
-export function scanRustSource(filePath, content) {
+export function buildRepoContext(filesMap) {
+  const all = Object.values(filesMap).join('\n');
+  return {
+    hasRemainingAccountValidator: /fn\s+validate_remaining_accounts\b/.test(all),
+    hasCpiProgramGuard: /fn\s+verify_cpi_program\b/.test(all),
+    totalFiles: Object.keys(filesMap).length,
+  };
+}
+
+export function scanRustSource(filePath, content, repoCtx = {}) {
   const lines = content.split(/\r?\n/);
   const findings = [];
   for (let i = 0; i < lines.length; i++) {
     for (const rule of RULES) {
-      if (rule.check(lines, i)) {
+      if (rule.check(lines, i, repoCtx)) {
         findings.push({
           id: rule.id,
           severity: rule.severity,
@@ -112,8 +127,7 @@ export function scanRustSource(filePath, content) {
 
 export function scanDirectory(targetDir) {
   const root = path.resolve(targetDir);
-  const findings = [];
-  let filesScanned = 0;
+  const filesMap = {};
 
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -122,14 +136,54 @@ export function scanDirectory(targetDir) {
       if (entry.isDirectory()) {
         walk(full);
       } else if (entry.name.endsWith('.rs')) {
-        filesScanned++;
         const rel = path.relative(root, full);
-        const content = fs.readFileSync(full, 'utf8');
-        findings.push(...scanRustSource(rel, content));
+        filesMap[rel] = fs.readFileSync(full, 'utf8');
       }
     }
   }
 
   walk(root);
-  return { root, filesScanned, findings };
+  const repoCtx = buildRepoContext(filesMap);
+  const findings = [];
+  for (const [rel, content] of Object.entries(filesMap)) {
+    findings.push(...scanRustSource(rel, content, repoCtx));
+  }
+  return { root, filesScanned: repoCtx.totalFiles, findings };
+}
+
+export function toSarif(scanResult) {
+  const sevMap = { CRITICAL: 'error', HIGH: 'error', MEDIUM: 'warning', LOW: 'note' };
+  return {
+    $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+    version: '2.1.0',
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: 'SolGuard',
+            version: '0.2.0',
+            informationUri: 'https://github.com/ramraneabhimanyu-hub/solguard',
+            rules: RULES.map((r) => ({
+              id: r.id,
+              shortDescription: { text: r.title },
+              help: { text: r.fix },
+            })),
+          },
+        },
+        results: scanResult.findings.map((f) => ({
+          ruleId: f.id,
+          level: sevMap[f.severity] || 'warning',
+          message: { text: `${f.title} — ${f.fix}` },
+          locations: [
+            {
+              physicalLocation: {
+                artifactLocation: { uri: f.file.replace(/\\/g, '/') },
+                region: { startLine: f.line },
+              },
+            },
+          ],
+        })),
+      },
+    ],
+  };
 }

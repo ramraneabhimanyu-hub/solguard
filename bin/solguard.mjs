@@ -1,20 +1,21 @@
 ﻿#!/usr/bin/env node
 import { inspectAddress } from '../src/rpcInspector.mjs';
-import { scanDirectory } from '../src/anchorScanner.mjs';
+import { scanDirectory, toSarif } from '../src/anchorScanner.mjs';
 
 const args = process.argv.slice(2);
 const cmd = args[0];
 const target = args[1];
 const asJson = args.includes('--json');
+const asSarif = args.includes('--sarif');
 const clusterIdx = args.indexOf('--cluster');
 const cluster = clusterIdx !== -1 ? args[clusterIdx + 1] : 'mainnet';
 
 function usage() {
-  console.log(`SolGuard v0.1.0 — Defensive Solana On-Chain & Anchor Security CLI
+  console.log(`SolGuard v0.2.0 — Defensive Solana On-Chain & Anchor Security CLI
 
 Usage:
   solguard inspect <SOLANA_ADDRESS> [--cluster mainnet|devnet] [--json]
-  solguard scan <ANCHOR_PROJECT_DIR> [--json]`);
+  solguard scan <ANCHOR_PROJECT_DIR> [--json | --sarif]`);
 }
 
 async function main() {
@@ -48,11 +49,15 @@ async function main() {
 
   if (cmd === 'scan') {
     const result = scanDirectory(target);
+    if (asSarif) {
+      console.log(JSON.stringify(toSarif(result), null, 2));
+      return;
+    }
     if (asJson) {
       console.log(JSON.stringify(result, null, 2));
       return;
     }
-    console.log(`\n=== SolGuard Anchor Rust Scan ===`);
+    console.log(`\n=== SolGuard Anchor Rust Scan (v0.2 Cross-File) ===`);
     console.log(`Directory: ${result.root}`);
     console.log(`Rust Files Scanned: ${result.filesScanned} | Findings: ${result.findings.length}\n`);
     for (const f of result.findings) {
