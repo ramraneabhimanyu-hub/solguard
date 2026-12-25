@@ -1,23 +1,28 @@
-﻿# SolGuard — Live On-Chain + Anchor Rust Defensive Security Scanner for Solana
+﻿# SolGuard v0.3
 
-SolGuard is a zero-dependency Node.js CLI & defensive security agent for Solana builders and auditors. Unlike offline-only Rust linters, SolGuard combines live Solana Mainnet/Devnet RPC inspection (program upgradeability & Token-2022 extension risks) with fast Anchor Rust static security checks.
+Zero-dependency Node.js 22 CLI & Web Dashboard combining **live Solana Mainnet/Devnet RPC risk inspection** with **cross-file Anchor Rust defensive pre-auditing** and **SARIF 2.1.0 CI export**.
 
 ## Why SolGuard?
-- Live On-Chain Risk X-Ray: Detects upgradeable BPFLoaderUpgradeable authorities (immutable vs. active authority) and Token-2022 risky extensions (PermanentDelegate, TransferHook, TransferFeeConfig, active Mint/Freeze authorities) directly via Solana JSON-RPC.
-- Anchor & Token-2022 Pre-Audit: Fast deterministic scanner catching missing CHECK comments, init_if_needed re-init risks, non-canonical create_program_address, unchecked remaining_accounts, raw CPI invoke, unchecked balance arithmetic, and legacy token::transfer calls.
-- Zero Dependencies: Pure Node.js 22 ESM + native fetch — runs instantly in local dev and CI.
+Existing Solana static analyzers only lint single `.rs` files offline and never inspect live on-chain state. SolGuard bridges both layers:
+- **Live On-Chain X-Ray (Solana JSON-RPC):** Flags upgradeable `BPFLoaderUpgradeable` programs, active Mint/Freeze authorities, and high-risk **Token-2022 extensions** (`PermanentDelegate`, `TransferHook`, `TransferFeeConfig`, `DefaultAccountState`).
+- **Cross-File Anchor Rust Scanner (`SG-001`..`SG-009`):** Detects unchecked `AccountInfo`, `init_if_needed`, non-canonical PDAs, unchecked arithmetic, legacy `token::transfer`, and suppresses false positives when cross-file CPI / `remaining_accounts` validators exist.
+- **GitHub Code Scanning Ready:** Native `--sarif` (SARIF 2.1.0) output for CI pipelines.
+- **Zero-Dependency Web Dashboard:** Local dark-mode UI (`http://localhost:3777`) with 1-click live presets for PYUSD (Token-2022), Jupiter v6, and USDC.
 
-## Quick Start
-- Inspect USDC Mint: node bin/solguard.mjs inspect EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
-- Inspect Jupiter v6 Program: node bin/solguard.mjs inspect JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
-- Scan Anchor Repo: node bin/solguard.mjs scan ./path/to/anchor-project
-- JSON Output: node bin/solguard.mjs inspect <ADDRESS> --json
-- Run Tests: node --test
+## Quick Start (Node.js 22+)
 
-## Roadmap (Superteam Agentic Engineering Grant MVP)
-- [x] v0.1: Live Solana Mainnet/Devnet RPC Program & Token-2022 Inspector + 9 Anchor Rust Rules + Unit Tests
-- [ ] v0.2: Cross-file CPI & caller-context 3-Gate Defensive Critic (eliminates single-file false positives)
-- [ ] v0.3: Zero-install Web Dashboard (paste Program ID / Mint / GitHub URL -> instant Risk Scorecard + SARIF export)
+    # 1. Inspect a live Solana Program or Token-2022 Mint
+    node bin/solguard.mjs inspect 2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo
+    node bin/solguard.mjs inspect JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+
+    # 2. Scan an Anchor Rust repo & export SARIF 2.1.0
+    node bin/solguard.mjs scan ./programs --sarif > solguard.sarif
+
+    # 3. Launch the local Web Dashboard (http://localhost:3777)
+    npm start
+
+    # 4. Run test suite
+    npm test
 
 ## License
 MIT
