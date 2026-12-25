@@ -236,7 +236,8 @@
           </div>
           <div id="gaugeMeta" class="muted" style="margin-top:8px">Click a preset or run a live Solana RPC scan.</div>
           <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-            <button class="ghost" onclick="copyLastInspect()">Copy JSON Report</button>
+            <button class="ghost" onclick="copyShareLink(this)">Copy Share Link</button>
+            <button class="ghost" onclick="copyLastInspect(this)">Copy JSON Report</button>
           </div>
         </div>
 
@@ -274,7 +275,7 @@
         <div class="card">
           <div class="flex-between" style="margin-bottom:10px">
             <strong>Audit Findings</strong>
-            <button class="ghost" onclick="copyLastScan()">Copy JSON</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost" onclick="downloadSarif()">Download .sarif</button><button class="ghost" onclick="copyLastScan(this)">Copy JSON</button></div>
           </div>
           <div id="scanSummary" class="muted" style="margin-bottom:10px">Click "Scan Anchor Code" to inspect for Solana/Anchor pitfalls.</div>
           <div id="scanOut"></div>
@@ -366,6 +367,8 @@
           return;
         }
         lastInspect = d;
+        const nextUrl = `?address=${encodeURIComponent(address)}&cluster=${encodeURIComponent(cluster)}`;
+        history.replaceState(null, "", nextUrl);
         setGauge(d.score, d.riskLevel);
         document.getElementById('gaugeMeta').textContent = address.slice(0, 8) + '...' + address.slice(-8);
         document.getElementById('kpiKind').textContent = d.kind || 'Account';
@@ -449,16 +452,61 @@
       }).join('');
     }
 
-    function copyLastInspect() {
+    function flashBtn(btn, label) {
+      if (!btn) return;
+      const orig = btn.textContent;
+      btn.textContent = label;
+      setTimeout(() => { btn.textContent = orig; }, 1400);
+    }
+    function copyShareLink(btn) {
+      const address = document.getElementById('addr').value.trim();
+      const cluster = document.getElementById('cluster').value;
+      const url = `${location.origin}/?address=${encodeURIComponent(address)}&cluster=${encodeURIComponent(cluster)}`;
+      navigator.clipboard.writeText(url);
+      flashBtn(btn, 'Link Copied!');
+    }
+    function copyLastInspect(btn) {
       if (!lastInspect) return;
       navigator.clipboard.writeText(JSON.stringify(lastInspect, null, 2));
+      flashBtn(btn, 'JSON Copied!');
     }
-    function copyLastScan() {
+    function copyLastScan(btn) {
       if (!lastScan) return;
       navigator.clipboard.writeText(JSON.stringify(lastScan, null, 2));
+      flashBtn(btn, 'JSON Copied!');
+    }
+    function downloadSarif() {
+      if (!lastScan) return;
+      const lvl = (s) => (s === 'CRITICAL' || s === 'HIGH') ? 'error' : (s === 'MEDIUM' ? 'warning' : 'note');
+      const sarif = {
+        $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+        version: '2.1.0',
+        runs: [{
+          tool: { driver: { name: 'SolGuard', version: '0.4.2', informationUri: 'https://github.com/ramraneabhimanyu-hub/solguard' } },
+          results: (lastScan.findings || []).map(f => ({
+            ruleId: f.id,
+            level: lvl(f.severity),
+            message: { text: `${f.title} — Fix: ${f.fix}` },
+            locations: [{ physicalLocation: { artifactLocation: { uri: lastScan.filename || 'programs/app/src/lib.rs' }, region: { startLine: f.line || 1 } } }]
+          }))
+        }]
+      };
+      const blob = new Blob([JSON.stringify(sarif, null, 2)], { type: 'application/sarif+json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'solguard-report.sarif';
+      a.click();
+      URL.revokeObjectURL(a.href);
     }
 
-    // Initialize Lab editor and auto-run PYUSD X-Ray on load
+    // Load URL params if shared link (?address=...&cluster=...)
+    const params = new URLSearchParams(location.search);
+    if (params.get('address')) document.getElementById('addr').value = params.get('address');
+    if (params.get('cluster') === 'devnet' || params.get('cluster') === 'mainnet') {
+      document.getElementById('cluster').value = params.get('cluster');
+    }
+
+    // Initialize Lab editor and auto-run X-Ray on load
     document.getElementById('rustCode').value = RUST_PRESETS.vuln;
     runInspect();
     runScan();
