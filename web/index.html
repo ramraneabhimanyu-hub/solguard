@@ -1,98 +1,467 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SolGuard — Solana On-Chain & Anchor Security Scanner</title>
+  <title>SolGuard — Solana Security Command Center</title>
   <style>
-    :root { --bg: #0b0f17; --card: #131a26; --border: #243044; --text: #e6edf7; --muted: #8b9bb4; --accent: #14f195; --purple: #9945ff; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 28px 16px; }
-    .wrap { max-width: 920px; margin: 0 auto; }
-    h1 { margin: 0 0 6px; font-size: 28px; background: linear-gradient(90deg, var(--purple), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    p.sub { margin: 0 0 22px; color: var(--muted); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-    input, select, textarea { background: #0d131f; color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; font-size: 14px; }
-    input { flex: 1; min-width: 240px; }
-    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
-    button { background: linear-gradient(90deg, var(--purple), #6f35ff); color: #fff; border: 0; border-radius: 9px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
-    button.chip { background: #1c2638; color: var(--accent); font-size: 12px; padding: 6px 10px; border: 1px solid var(--border); }
-    .score { font-size: 26px; font-weight: 800; margin: 10px 0; }
-    .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-right: 8px; }
-    .CRITICAL { background: #5c121e; color: #ff6b81; }
-    .HIGH { background: #522312; color: #ff9f43; }
-    .MEDIUM { background: #4a3b10; color: #feca57; }
-    .LOW, .INFO { background: #18304a; color: #54a0ff; }
-    .PASS { background: #103c2a; color: #14f195; }
-    .item { padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; margin-top: 8px; background: #0d131f; }
+    :root {
+      --bg: #050810;
+      --surface: rgba(15, 22, 36, 0.78);
+      --surface-2: rgba(10, 15, 26, 0.92);
+      --border: rgba(139, 155, 180, 0.16);
+      --border-glow: rgba(20, 241, 149, 0.45);
+      --text: #eef4ff;
+      --muted: #8a9bb8;
+      --mint: #14f195;
+      --purple: #9945ff;
+      --cyan: #00d2ff;
+      --crit: #ff4d6d;
+      --high: #ff9f43;
+      --med: #ffd166;
+      --low: #54a0ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(153, 69, 255, 0.18), transparent 38%),
+        radial-gradient(circle at 88% 15%, rgba(20, 241, 149, 0.13), transparent 36%),
+        radial-gradient(circle at 50% 90%, rgba(0, 210, 255, 0.09), transparent 42%),
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+    .shell { max-width: 1180px; margin: 0 auto; padding: 20px 18px 48px; }
+
+    /* Top Navbar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+      padding: 14px 20px; border-radius: 16px;
+      background: var(--surface); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); margin-bottom: 22px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--purple), var(--mint));
+      display: grid; place-items: center; font-weight: 900; color: #050810; font-size: 18px;
+      box-shadow: 0 0 22px rgba(20, 241, 149, 0.35);
+    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.4px; }
+    .brand small { display: block; color: var(--muted); font-size: 12px; }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pill {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+      padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03); color: var(--muted);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pill.live { color: var(--mint); border-color: rgba(20, 241, 149, 0.35); background: rgba(20, 241, 149, 0.08); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px var(--mint); animation: pulse 1.8s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab {
+      padding: 10px 16px; border-radius: 11px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); font-weight: 600; font-size: 14px;
+      cursor: pointer; transition: all 0.2s ease;
+    }
+    .tab:hover { color: var(--text); border-color: rgba(153, 69, 255, 0.5); }
+    .tab.active {
+      color: #fff; border-color: transparent;
+      background: linear-gradient(135deg, var(--purple), #5c33ff);
+      box-shadow: 0 6px 22px rgba(153, 69, 255, 0.35);
+    }
+    .panel { display: none; animation: fadeIn 0.22s ease; }
+    .panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Cards & Layout */
+    .card {
+      background: var(--surface); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+      box-shadow: 0 10px 34px rgba(0,0,0,0.3);
+    }
+    .grid-2 { display: grid; grid-template-columns: 320px 1fr; gap: 18px; margin-top: 18px; }
+    .grid-lab { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+    @media (max-width: 900px) { .grid-2, .grid-lab, .grid-3 { grid-template-columns: 1fr; } }
+
+    /* Inputs & Buttons */
+    .search-bar { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, select, textarea {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 11px; padding: 12px 14px; font-size: 14px; outline: none; transition: border 0.2s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--mint); box-shadow: 0 0 0 3px rgba(20, 241, 149, 0.12); }
+    input.addr { flex: 1; min-width: 260px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+    button.primary {
+      background: linear-gradient(135deg, var(--purple), #00a8ff);
+      color: #fff; border: 0; border-radius: 11px; padding: 12px 20px;
+      font-weight: 700; font-size: 14px; cursor: pointer; transition: transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 6px 20px rgba(153, 69, 255, 0.35);
+    }
+    button.primary:hover { transform: translateY(-1px); box-shadow: 0 8px 26px rgba(20, 241, 149, 0.3); }
+    button.ghost {
+      background: rgba(255,255,255,0.04); color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button.ghost:hover { border-color: var(--mint); color: var(--mint); }
+
+    /* Preset Chips */
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .chip {
+      background: rgba(20, 241, 149, 0.06); color: var(--text); border: 1px solid rgba(20, 241, 149, 0.2);
+      border-radius: 10px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 7px; transition: all 0.18s;
+    }
+    .chip:hover { background: rgba(20, 241, 149, 0.15); border-color: var(--mint); transform: translateY(-1px); }
+    .chip span { font-size: 10px; padding: 2px 6px; border-radius: 5px; background: rgba(153, 69, 255, 0.25); color: #d8b4fe; }
+
+    /* Gauge */
+    .gauge-box { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px 0; }
+    .gauge-wrap { position: relative; width: 190px; height: 190px; }
+    .gauge-wrap svg { transform: rotate(-90deg); width: 190px; height: 190px; }
+    .gauge-bg { fill: none; stroke: rgba(255,255,255,0.07); stroke-width: 14; }
+    .gauge-fg { fill: none; stroke: var(--mint); stroke-width: 14; stroke-linecap: round; stroke-dasharray: 471; stroke-dashoffset: 471; transition: stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s; }
+    .gauge-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .gauge-num { font-size: 44px; font-weight: 900; line-height: 1; }
+    .gauge-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 6px; }
+
+    /* KPI Mini Strip */
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    @media (max-width: 650px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; }
+    .kpi small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi strong { display: block; font-size: 15px; margin-top: 4px; word-break: break-word; }
+
+    /* Findings */
+    .finding {
+      background: var(--surface-2); border: 1px solid var(--border); border-left: 4px solid var(--low);
+      border-radius: 12px; padding: 13px 15px; margin-top: 10px; transition: border-color 0.2s;
+    }
+    .finding.CRITICAL { border-left-color: var(--crit); }
+    .finding.HIGH { border-left-color: var(--high); }
+    .finding.MEDIUM { border-left-color: var(--med); }
+    .finding.PASS { border-left-color: var(--mint); }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.4px; margin-right: 8px; vertical-align: middle;
+    }
+    .badge.CRITICAL { background: rgba(255, 77, 109, 0.18); color: var(--crit); }
+    .badge.HIGH { background: rgba(255, 159, 67, 0.18); color: var(--high); }
+    .badge.MEDIUM { background: rgba(255, 209, 102, 0.18); color: var(--med); }
+    .badge.LOW, .badge.INFO { background: rgba(84, 160, 255, 0.18); color: var(--low); }
+    .badge.PASS { background: rgba(20, 241, 149, 0.16); color: var(--mint); }
+    .fix { margin-top: 7px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+
+    /* Progress Bar */
+    .scanline { height: 3px; width: 100%; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden; margin-top: 12px; display: none; }
+    .scanline.on { display: block; }
+    .scanline::after { content: ''; display: block; height: 100%; width: 40%; background: linear-gradient(90deg, var(--purple), var(--mint)); animation: slide 1s infinite ease-in-out; }
+    @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+
+    textarea.code {
+      width: 100%; min-height: 310px; font-family: 'Cascadia Code', ui-monospace, Consolas, monospace;
+      font-size: 13px; line-height: 1.55; resize: vertical;
+    }
+    .bar-bg { height: 10px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 10px 0; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.7s ease; }
     .muted { color: var(--muted); font-size: 13px; }
+    .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>SolGuard v0.3</h1>
-    <p class="sub">Live Solana On-Chain Program / Token-2022 Risk X-Ray + Anchor Rust Defensive Scanner (Zero Dependencies)</p>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">SG</div>
+        <div>
+          <h1>SolGuard <span style="color:var(--mint);font-size:13px;font-weight:700">v0.4</span></h1>
+          <small>Solana On-Chain X-Ray + Cross-File Anchor Rust Security Command Center</small>
+        </div>
+      </div>
+      <div class="pills">
+        <span class="pill live"><span class="dot"></span> Mainnet / Devnet RPC</span>
+        <span class="pill">Zero Dependencies</span>
+        <span class="pill">SARIF 2.1.0 Ready</span>
+      </div>
+    </header>
 
-    <div class="card">
-      <h3 style="margin-top:0">1. Live On-Chain Inspector (Solana RPC)</h3>
-      <div class="row">
-        <input id="addr" placeholder="Paste Solana Program ID or Token / Token-2022 Mint..." value="2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo" />
-        <select id="cluster">
-          <option value="mainnet">Mainnet-Beta</option>
-          <option value="devnet">Devnet</option>
-        </select>
-        <button onclick="runInspect()">Inspect Live</button>
-      </div>
-      <div class="row">
-        <button class="chip" onclick="preset('2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo')">PYUSD (Token-2022)</button>
-        <button class="chip" onclick="preset('JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4')">Jupiter v6 Program</button>
-        <button class="chip" onclick="preset('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')">USDC Mint</button>
-      </div>
-      <div id="inspectOut" class="muted">Click "Inspect Live" to fetch real-time Solana RPC risk data.</div>
-    </div>
+    <nav class="tabs">
+      <button class="tab active" onclick="switchTab('xray', this)">On-Chain X-Ray</button>
+      <button class="tab" onclick="switchTab('lab', this)">Anchor Rust Lab</button>
+      <button class="tab" onclick="switchTab('compare', this)">Mainnet Showdown</button>
+    </nav>
 
-    <div class="card">
-      <h3 style="margin-top:0">2. Anchor Rust Pre-Audit Scanner</h3>
-      <textarea id="rustCode">pub struct Vault&lt;'info&gt; {
-    pub raw_acc: AccountInfo&lt;'info&gt;,
-    #[account(init_if_needed, payer = user, space = 8 + 32)]
-    pub state: Account&lt;'info, State&gt;,
-}
-pub fn deposit(ctx: Context&lt;Vault&gt;, amount: u64) -&gt; Result&lt;()&gt; {
-    ctx.accounts.state.balance += amount;
-    token::transfer(cpi_ctx, amount)?;
-    Ok(())
-}</textarea>
-      <div class="row" style="margin-top:10px">
-        <button onclick="runScan()">Scan Anchor Code</button>
+    <!-- TAB 1: ON-CHAIN X-RAY -->
+    <section id="tab-xray" class="panel active">
+      <div class="card">
+        <div class="search-bar">
+          <input id="addr" class="addr" placeholder="Paste Solana Program ID, SPL Mint, or Token-2022 Address..." value="2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo" />
+          <select id="cluster">
+            <option value="mainnet">Mainnet-Beta</option>
+            <option value="devnet">Devnet</option>
+          </select>
+          <button class="primary" onclick="runInspect()">Run Live X-Ray</button>
+        </div>
+        <div class="presets">
+          <button class="chip" onclick="preset('2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo')">PYUSD <span>Token-2022</span></button>
+          <button class="chip" onclick="preset('JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4')">Jupiter v6 <span>Program</span></button>
+          <button class="chip" onclick="preset('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')">USDC <span>SPL Mint</span></button>
+          <button class="chip" onclick="preset('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263')">BONK <span>SPL Mint</span></button>
+          <button class="chip" onclick="preset('675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8')">Raydium AMM <span>Program</span></button>
+        </div>
+        <div id="scanBar" class="scanline"></div>
       </div>
-      <div id="scanOut" class="muted">Paste any Anchor .rs snippet and click Scan.</div>
-    </div>
+
+      <div class="grid-2">
+        <div class="card gauge-box">
+          <div class="gauge-wrap">
+            <svg viewBox="0 0 180 180">
+              <circle class="gauge-bg" cx="90" cy="90" r="75"></circle>
+              <circle id="gaugeArc" class="gauge-fg" cx="90" cy="90" r="75"></circle>
+            </svg>
+            <div class="gauge-center">
+              <div id="gaugeNum" class="gauge-num">--</div>
+              <div id="gaugeTier" class="gauge-lbl">READY</div>
+            </div>
+          </div>
+          <div id="gaugeMeta" class="muted" style="margin-top:8px">Click a preset or run a live Solana RPC scan.</div>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+            <button class="ghost" onclick="copyLastInspect()">Copy JSON Report</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="kpis">
+            <div class="kpi"><small>Account Kind</small><strong id="kpiKind">—</strong></div>
+            <div class="kpi"><small>Cluster</small><strong id="kpiCluster">—</strong></div>
+            <div class="kpi"><small>Findings</small><strong id="kpiCount">—</strong></div>
+            <div class="kpi"><small>RPC Latency</small><strong id="kpiMs">—</strong></div>
+          </div>
+          <div id="inspectFindings" class="muted">Live security flags (upgradeable authority, mint/freeze authority, Token-2022 PermanentDelegate / TransferHook) will appear here.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ANCHOR RUST LAB -->
+    <section id="tab-lab" class="panel">
+      <div class="grid-lab">
+        <div class="card">
+          <div class="flex-between" style="margin-bottom:10px">
+            <strong>Anchor Rust Source (.rs)</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="ghost" onclick="loadRustPreset('vuln')">Vulnerable Vault</button>
+              <button class="ghost" onclick="loadRustPreset('cpi')">Unsafe CPI</button>
+              <button class="ghost" onclick="loadRustPreset('safe')">Hardened Safe</button>
+            </div>
+          </div>
+          <textarea id="rustCode" class="code"></textarea>
+          <div class="flex-between" style="margin-top:12px">
+            <span class="muted">Rules: SG-001..SG-009 (Defensive Static Analysis)</span>
+            <button class="primary" onclick="runScan()">Scan Anchor Code</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="flex-between" style="margin-bottom:10px">
+            <strong>Audit Findings</strong>
+            <button class="ghost" onclick="copyLastScan()">Copy JSON</button>
+          </div>
+          <div id="scanSummary" class="muted" style="margin-bottom:10px">Click "Scan Anchor Code" to inspect for Solana/Anchor pitfalls.</div>
+          <div id="scanOut"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MAINNET SHOWDOWN -->
+    <section id="tab-compare" class="panel">
+      <div class="card">
+        <div class="flex-between">
+          <div>
+            <strong style="font-size:16px">Live Mainnet Security Showdown</strong>
+            <div class="muted">Inspects PYUSD (Token-2022), USDC (SPL), and Jupiter v6 Program in parallel via live Solana RPC.</div>
+          </div>
+          <button class="primary" onclick="runShowdown()">Run 3-Way Live Audit</button>
+        </div>
+        <div id="showdownGrid" class="grid-3">
+          <div class="kpi"><small>Ready</small><strong>Click "Run 3-Way Live Audit" to compare live on-chain risk scores.</strong></div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <script>
-    function preset(a) { document.getElementById('addr').value = a; runInspect(); }
+    let lastInspect = null;
+    let lastScan = null;
+
+    const RUST_PRESETS = {
+      vuln: `pub struct Vault<'info> {\n    pub raw_acc: AccountInfo<'info>,\n    #[account(init_if_needed, payer = user, space = 8 + 32)]\n    pub state: Account<'info, State>,\n}\n\npub fn deposit(ctx: Context<Vault>, amount: u64) -> Result<()> {\n    ctx.accounts.state.balance += amount;\n    token::transfer(cpi_ctx, amount)?;\n    let idx = Clock::get()?.unix_timestamp % 10;\n    Ok(())\n}`,
+      cpi: `pub fn execute_swap(ctx: Context<Swap>, amount: u64) -> Result<()> {\n    let extra = &ctx.remaining_accounts[0];\n    let pda = Pubkey::create_program_address(&[b"vault"], ctx.program_id).unwrap();\n    invoke(&ix, &[extra.clone()])?;\n    Ok(())\n}`,
+      safe: `pub struct SafeVault<'info> {\n    /// CHECK: Verified via require_keys_eq! against protocol treasury PDA\n    pub treasury: UncheckedAccount<'info>,\n    pub authority: Signer<'info>,\n}\n\npub fn deposit_safe(ctx: Context<SafeVault>, amount: u64) -> Result<()> {\n    ctx.accounts.state.balance = ctx.accounts.state.balance.checked_add(amount).ok_or(ErrorCode::Overflow)?;\n    token_interface::transfer_checked(cpi_ctx, amount, decimals)?;\n    Ok(())\n}`
+    };
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function scoreColor(score, level) {
+      if (level === 'CRITICAL' || score < 40) return '#ff4d6d';
+      if (level === 'HIGH' || score < 70) return '#ff9f43';
+      if (level === 'MEDIUM' || score < 85) return '#ffd166';
+      return '#14f195';
+    }
+
+    function setGauge(score, level) {
+      const arc = document.getElementById('gaugeArc');
+      const C = 471;
+      const pct = Math.max(0, Math.min(100, Number(score) || 0));
+      arc.style.strokeDashoffset = C - (C * pct) / 100;
+      const col = scoreColor(pct, level);
+      arc.style.stroke = col;
+      document.getElementById('gaugeNum').textContent = pct;
+      document.getElementById('gaugeNum').style.color = col;
+      document.getElementById('gaugeTier').textContent = (level || 'LOW') + ' RISK';
+      document.getElementById('gaugeTier').style.color = col;
+    }
+
+    function preset(a) {
+      document.getElementById('addr').value = a;
+      runInspect();
+    }
+
     async function runInspect() {
-      const out = document.getElementById('inspectOut');
-      out.innerHTML = 'Querying Solana RPC...';
-      const address = document.getElementById('addr').value;
+      const bar = document.getElementById('scanBar');
+      const box = document.getElementById('inspectFindings');
+      bar.classList.add('on');
+      box.innerHTML = '<div class="muted">Querying live Solana RPC...</div>';
+      const address = document.getElementById('addr').value.trim();
       const cluster = document.getElementById('cluster').value;
-      const res = await fetch('/api/inspect', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ address, cluster }) });
-      const d = await res.json();
-      if (d.error) { out.innerHTML = '<div class="item"><span class="badge CRITICAL">ERROR</span>' + d.error + '</div>'; return; }
-      const rows = (d.findings || []).map(f => '<div class="item"><span class="badge ' + f.severity + '">' + f.severity + '</span><b>' + f.id + '</b>: ' + f.message + '</div>').join('');
-      out.innerHTML = '<div class="score">Safety Score: ' + d.score + '/100 <span class="badge ' + d.riskLevel + '">' + d.riskLevel + ' RISK</span></div>' +
-        '<div class="muted">Type: ' + d.kind + ' | Cluster: ' + d.cluster + '</div>' + rows;
+      const t0 = performance.now();
+      try {
+        const res = await fetch('/api/inspect', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ address, cluster })
+        });
+        const d = await res.json();
+        const ms = Math.round(performance.now() - t0);
+        bar.classList.remove('on');
+        if (d.error) {
+          box.innerHTML = '<div class="finding CRITICAL"><span class="badge CRITICAL">ERROR</span>' + esc(d.error) + '</div>';
+          return;
+        }
+        lastInspect = d;
+        setGauge(d.score, d.riskLevel);
+        document.getElementById('gaugeMeta').textContent = address.slice(0, 8) + '...' + address.slice(-8);
+        document.getElementById('kpiKind').textContent = d.kind || 'Account';
+        document.getElementById('kpiCluster').textContent = (d.cluster || cluster).toUpperCase();
+        document.getElementById('kpiCount').textContent = (d.findings || []).length;
+        document.getElementById('kpiMs').textContent = ms + ' ms';
+
+        if (!d.findings || !d.findings.length) {
+          box.innerHTML = '<div class="finding PASS"><span class="badge PASS">CLEAN</span>No high-risk on-chain authorities or dangerous Token-2022 extensions detected.</div>';
+          return;
+        }
+        box.innerHTML = d.findings.map(f =>
+          '<div class="finding ' + esc(f.severity) + '">' +
+          '<span class="badge ' + esc(f.severity) + '">' + esc(f.severity) + '</span>' +
+          '<strong>' + esc(f.id) + '</strong> — ' + esc(f.message) +
+          '</div>'
+        ).join('');
+      } catch (e) {
+        bar.classList.remove('on');
+        box.innerHTML = '<div class="finding CRITICAL"><span class="badge CRITICAL">ERROR</span>' + esc(e.message) + '</div>';
+      }
     }
+
+    function loadRustPreset(key) {
+      document.getElementById('rustCode').value = RUST_PRESETS[key];
+      runScan();
+    }
+
     async function runScan() {
-      const out = document.getElementById('scanOut');
       const code = document.getElementById('rustCode').value;
-      const res = await fetch('/api/scan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ code }) });
+      const res = await fetch('/api/scan', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code })
+      });
       const d = await res.json();
-      if (!d.findings.length) { out.innerHTML = '<div class="item"><span class="badge PASS">CLEAN</span>No static issues detected.</div>'; return; }
-      out.innerHTML = d.findings.map(f => '<div class="item"><span class="badge ' + f.severity + '">' + f.severity + '</span><b>' + f.id + '</b> (Line ' + f.line + '): ' + f.title + '<div class="muted" style="margin-top:4px">Fix: ' + f.fix + '</div></div>').join('');
+      lastScan = d;
+      const out = document.getElementById('scanOut');
+      const sum = document.getElementById('scanSummary');
+      if (!d.findings || !d.findings.length) {
+        sum.innerHTML = '<span class="badge PASS">0 ISSUES</span>Clean Anchor snippet!';
+        out.innerHTML = '<div class="finding PASS"><span class="badge PASS">PASS</span>All 9 static security checks passed.</div>';
+        return;
+      }
+      const hi = d.findings.filter(f => f.severity === 'HIGH' || f.severity === 'CRITICAL').length;
+      const med = d.findings.filter(f => f.severity === 'MEDIUM').length;
+      const low = d.findings.filter(f => f.severity === 'LOW').length;
+      sum.innerHTML = `<span class="badge HIGH">${hi} HIGH</span><span class="badge MEDIUM">${med} MED</span><span class="badge LOW">${low} LOW</span>`;
+      out.innerHTML = d.findings.map(f =>
+        '<div class="finding ' + esc(f.severity) + '">' +
+        '<span class="badge ' + esc(f.severity) + '">' + esc(f.severity) + '</span>' +
+        '<strong>' + esc(f.id) + '</strong> <span class="muted">(Line ' + esc(f.line) + ')</span>: ' + esc(f.title) +
+        '<div class="fix">Fix: ' + esc(f.fix) + '</div></div>'
+      ).join('');
     }
+
+    async function runShowdown() {
+      const targets = [
+        { name: 'PYUSD (Token-2022)', addr: '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo' },
+        { name: 'USDC (SPL Mint)', addr: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' },
+        { name: 'Jupiter v6 Program', addr: 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4' }
+      ];
+      const grid = document.getElementById('showdownGrid');
+      grid.innerHTML = targets.map(t => `<div class="kpi"><small>${esc(t.name)}</small><strong>Scanning Mainnet...</strong></div>`).join('');
+      const results = await Promise.all(targets.map(async t => {
+        const res = await fetch('/api/inspect', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ address: t.addr, cluster: 'mainnet' })
+        });
+        return { ...t, data: await res.json() };
+      }));
+      grid.innerHTML = results.map(r => {
+        const d = r.data;
+        if (d.error) return `<div class="kpi"><small>${esc(r.name)}</small><strong style="color:var(--crit)">${esc(d.error)}</strong></div>`;
+        const col = scoreColor(d.score, d.riskLevel);
+        return `<div class="kpi" style="padding:16px">
+          <div class="flex-between"><strong>${esc(r.name)}</strong><span class="badge ${esc(d.riskLevel)}">${esc(d.riskLevel)}</span></div>
+          <div style="font-size:32px;font-weight:900;color:${col};margin-top:8px">${esc(d.score)}<span style="font-size:14px;color:var(--muted)">/100</span></div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${esc(d.score)}%;background:${col}"></div></div>
+          <div class="muted">${esc(d.kind)} • ${(d.findings || []).length} flags</div>
+        </div>`;
+      }).join('');
+    }
+
+    function copyLastInspect() {
+      if (!lastInspect) return;
+      navigator.clipboard.writeText(JSON.stringify(lastInspect, null, 2));
+    }
+    function copyLastScan() {
+      if (!lastScan) return;
+      navigator.clipboard.writeText(JSON.stringify(lastScan, null, 2));
+    }
+
+    // Initialize Lab editor and auto-run PYUSD X-Ray on load
+    document.getElementById('rustCode').value = RUST_PRESETS.vuln;
+    runInspect();
+    runScan();
   </script>
 </body>
 </html>
