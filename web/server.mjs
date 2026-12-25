@@ -1,4 +1,4 @@
-﻿import http from 'node:http';
+import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,8 @@ import { scanRustSource } from '../src/anchorScanner.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3777);
 const HTML = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const CACHE = new Map();
+const TTL_MS = 60_000;
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -32,7 +34,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/api/inspect') {
       const { address, cluster = 'mainnet' } = JSON.parse(await readBody(req));
       if (!address || typeof address !== 'string') return sendJson(res, 400, { error: 'Missing Solana address' });
+      const key = `${cluster}:${address.trim()}`;
+      const hit = CACHE.get(key);
+      if (hit && Date.now() - hit.ts < TTL_MS) return sendJson(res, 200, { ...hit.data, cached: true });
       const result = await inspectAddress(address.trim(), cluster);
+      CACHE.set(key, { ts: Date.now(), data: result });
       return sendJson(res, 200, result);
     }
     if (req.method === 'POST' && req.url === '/api/scan') {
@@ -48,5 +54,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`SolGuard v0.3 Web Dashboard running at http://localhost:${PORT}`);
+  console.log(`SolGuard v0.4 Web Dashboard running at http://localhost:${PORT}`);
 });
