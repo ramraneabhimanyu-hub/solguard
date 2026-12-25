@@ -1,0 +1,21 @@
+name: SolGuard CI
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run SolGuard test suite
+        run: npm test
+      - name: Verify SARIF 2.1.0 export
+        run: |
+          node bin/solguard.mjs scan . --sarif > solguard.sarif
+          node -e "const s=JSON.parse(require('fs').readFileSync('solguard.sarif','utf8')); if(s.version!=='2.1.0') process.exit(1); console.log('SARIF 2.1.0 OK');"

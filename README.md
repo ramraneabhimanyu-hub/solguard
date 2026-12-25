@@ -1,5 +1,7 @@
 # SolGuard v0.4
 
+[[https://github.com/ramraneabhimanyu-hub/solguard/actions/workflows/ci.yml/badge.svg]](https://github.com/ramraneabhimanyu-hub/solguard/actions/workflows/ci.yml)
+
 Zero-dependency Node.js 22 CLI & Cyber SOC Web Dashboard combining **live Solana Mainnet/Devnet RPC risk inspection** with **cross-file Anchor Rust defensive pre-auditing** and **SARIF 2.1.0 CI export**.
 
 [docs/solguard-pyusd.png]
