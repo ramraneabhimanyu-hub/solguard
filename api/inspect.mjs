@@ -38,6 +38,7 @@ export default async function handler(req, res) {
     CACHE.set(key, { ts: Date.now(), data: result });
     return res.status(200).json(result);
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    const msg = err.name === 'AggregateError' ? 'All Solana RPC endpoints busy/rate-limited — please retry.' : err.message;
+    return res.status(500).json({ error: msg });
   }
 }

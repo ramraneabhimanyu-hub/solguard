@@ -1,6 +1,6 @@
 {
   "name": "solguard",
-  "version": "0.3.0",
+  "version": "0.4.3",
   "description": "Defensive Solana security scanner: live on-chain Program/Token-2022 RPC risk inspector + Anchor Rust pre-audit CLI.",
   "type": "module",
   "bin": {
