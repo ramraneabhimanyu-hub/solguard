@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "solguard",
   "version": "0.3.0",
   "description": "Defensive Solana security scanner: live on-chain Program/Token-2022 RPC risk inspector + Anchor Rust pre-audit CLI.",
@@ -7,9 +7,16 @@
     "solguard": "./bin/solguard.mjs"
   },
   "scripts": {
-    "test": "node --test",`n    "start": "node web/server.mjs"
+    "test": "node --test",
+    "start": "node web/server.mjs"
   },
-  "keywords": ["solana", "anchor", "token-2022", "security", "audit", "cli"],
+  "keywords": [
+    "solana",
+    "anchor",
+    "token-2022",
+    "security",
+    "audit",
+    "cli"
+  ],
   "license": "MIT"
 }
-
